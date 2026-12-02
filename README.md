@@ -3,8 +3,8 @@
 Nature Inspired Computing (NIC) project. This interactive dashboard, built with
 **Plotly Dash**, compares **Ant Colony Optimization (ACO)** and a **Genetic Algorithm (GA)**
 on the **Travelling Salesman Problem (TSP)**.
-
-![Dashboard](screenshots/dashboard.png)
+[
+Dashbaord:(https://aco-vs-genetic-algorithm-1.onrender.com/)
 
 ## Problem
 Given a set of cities, find the shortest closed tour that visits every city exactly once.
