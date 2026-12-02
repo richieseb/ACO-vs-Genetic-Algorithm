@@ -33,44 +33,47 @@ def tour_len(dist, tour):
 
 
 def run_aco(dist, n_ants, n_iter, alpha, beta, rho, Q, rng):
+    """Ant System. All ants build their tours at the same time (vectorised with NumPy)."""
     n = len(dist)
     with np.errstate(divide="ignore"):
         eta = np.where(dist > 0, 1.0 / dist, 0.0)
     tau = np.ones((n, n))
     best, best_tour, history = np.inf, None, []
+    rows = np.arange(n_ants)
 
     for _ in range(n_iter):
         weights = (tau ** alpha) * (eta ** beta)
-        tours, lens = [], []
-        for _a in range(n_ants):
-            cur = rng.integers(n)
-            visited = np.zeros(n, bool)
-            visited[cur] = True
-            tour = [cur]
-            for _s in range(n - 1):
-                w = weights[cur].copy()
-                w[visited] = 0
-                tot = w.sum()
-                if tot <= 0 or not np.isfinite(tot):
-                    nxt = rng.choice(np.flatnonzero(~visited))
-                else:
-                    nxt = min(np.searchsorted(np.cumsum(w), rng.random() * tot), n - 1)
-                    if visited[nxt]:
-                        nxt = rng.choice(np.flatnonzero(~visited))
-                visited[nxt] = True
-                tour.append(nxt)
-                cur = nxt
-            tour = np.array(tour)
-            L = tour_len(dist, tour)
-            tours.append(tour)
-            lens.append(L)
-            if L < best:
-                best, best_tour = L, tour.copy()
+        cur = rng.integers(n, size=n_ants)
+        visited = np.zeros((n_ants, n), bool)
+        visited[rows, cur] = True
+        tours = np.empty((n_ants, n), dtype=np.int64)
+        tours[:, 0] = cur
+        for step in range(1, n):
+            w = weights[cur] * ~visited
+            tot = w.sum(1)
+            bad = ~(tot > 0)  # zero or NaN weights: pick any unvisited city
+            if bad.any():
+                w[bad] = ~visited[bad]
+            cs = np.cumsum(w, axis=1)
+            r = rng.random(n_ants) * cs[:, -1]
+            nxt = np.minimum((cs < r[:, None]).sum(1), n - 1)
+            wrong = visited[rows, nxt]  # floating-point edge case
+            if wrong.any():
+                nxt[wrong] = (~visited[wrong]).argmax(1)
+            visited[rows, nxt] = True
+            tours[:, step] = nxt
+            cur = nxt
+
+        nxt_city = np.roll(tours, -1, axis=1)
+        lens = dist[tours, nxt_city].sum(1)
+        i = lens.argmin()
+        if lens[i] < best:
+            best, best_tour = lens[i], tours[i].copy()
+
         tau *= 1 - rho  # evaporation
-        for tour, L in zip(tours, lens):  # deposit
-            a, b = tour, np.roll(tour, -1)
-            tau[a, b] += Q / L
-            tau[b, a] += Q / L
+        dep = np.repeat(Q / lens, n)  # deposit on every edge of every tour
+        np.add.at(tau, (tours.ravel(), nxt_city.ravel()), dep)
+        np.add.at(tau, (nxt_city.ravel(), tours.ravel()), dep)
         history.append(best)
     return best, best_tour, np.array(history)
 
@@ -303,4 +306,4 @@ def run(n_clicks, n, seed, runs, pop, iters, alpha, beta, rho, Q, cx, mut):
 
 
 if __name__ == "__main__":
-    app.run(debug=False)
+    app.run(debug=True)  # debug=True shows callback errors in the browser (bottom-right)
