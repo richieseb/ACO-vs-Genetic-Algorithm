@@ -197,7 +197,7 @@ def num(id_, label, value, step=1, minv=None, maxv=None):
 
 app = Dash(__name__)
 app.title = "ACO vs GA on TSP"
-
+server = app.server
 sidebar = html.Div([
     html.H3("Problem"),
     num("n-cities", "Number of cities", 30, 1, 5, 200),
