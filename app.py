@@ -195,7 +195,7 @@ def fig_cities(cities):
 def num(id_, label, value, step=1, minv=None, maxv=None):
     return html.Div([html.Label(label, style={"fontSize": "13px"}),
                      dcc.Input(id=id_, type="number", value=value, step=step, min=minv, max=maxv,
-                               debounce=True, style={"width": "100%", "marginBottom": "8px"})])
+                               debounce=False, style={"width": "100%", "marginBottom": "8px"})])
 
 
 app = Dash(__name__)
@@ -239,16 +239,8 @@ main = html.Div([
 app.layout = html.Div([sidebar, main], style={"display": "flex", "fontFamily": "sans-serif"})
 
 
-@app.callback(
-    Output("summary", "children"), Output("g-conv", "figure"), Output("g-box", "figure"),
-    Output("g-aco", "figure"), Output("g-ga", "figure"), Output("g-time", "figure"),
-    Input("run", "n_clicks"),
-    State("n-cities", "value"), State("seed", "value"), State("runs", "value"),
-    State("pop", "value"), State("iters", "value"),
-    State("alpha", "value"), State("beta", "value"), State("rho", "value"), State("Q", "value"),
-    State("cx", "value"), State("mut", "value"),
-)
-def run(n_clicks, n, seed, runs, pop, iters, alpha, beta, rho, Q, cx, mut):
+
+def _compute(n_clicks, n, seed, runs, pop, iters, alpha, beta, rho, Q, cx, mut):
     n, seed, runs, pop, iters = int(n or 30), int(seed or 0), int(runs or 10), int(pop or 50), int(iters or 100)
     d = lambda v, default: default if v is None else v
     alpha, beta, rho, Q = d(alpha, 1.0), d(beta, 3.0), min(max(d(rho, 0.5), 0.01), 0.99), d(Q, 100)
@@ -303,6 +295,29 @@ def run(n_clicks, n, seed, runs, pop, iters, alpha, beta, rho, Q, cx, mut):
             fig_tour(cities, best_tour["ACO"][1], "ACO", best_tour["ACO"][0]),
             fig_tour(cities, best_tour["GA"][1], "GA", best_tour["GA"][0]),
             fig_time(times))
+
+
+@app.callback(
+    Output("summary", "children"), Output("g-conv", "figure"), Output("g-box", "figure"),
+    Output("g-aco", "figure"), Output("g-ga", "figure"), Output("g-time", "figure"),
+    Input("run", "n_clicks"),
+    State("n-cities", "value"), State("seed", "value"), State("runs", "value"),
+    State("pop", "value"), State("iters", "value"),
+    State("alpha", "value"), State("beta", "value"), State("rho", "value"), State("Q", "value"),
+    State("cx", "value"), State("mut", "value"),
+)
+def run(*args):
+    """Runs the comparison; if anything fails, the error is printed on the page."""
+    try:
+        return _compute(*args)
+    except Exception:
+        import traceback
+        msg = html.Div([
+            html.H4("Something went wrong. Please send a screenshot of this box:", style={"color": "crimson"}),
+            html.Pre(traceback.format_exc(), style={"whiteSpace": "pre-wrap", "background": "#fee", "padding": "8px"}),
+        ])
+        empty = go.Figure().update_layout(template="plotly_white")
+        return msg, empty, empty, empty, empty, empty
 
 
 if __name__ == "__main__":
