@@ -197,7 +197,8 @@ def num(id_, label, value, step=1, minv=None, maxv=None):
 
 app = Dash(__name__)
 app.title = "ACO vs GA on TSP"
-server = app.server
+server = app.server  # exposed for gunicorn (deployment)
+
 sidebar = html.Div([
     html.H3("Problem"),
     num("n-cities", "Number of cities", 30, 1, 5, 200),
@@ -207,13 +208,13 @@ sidebar = html.Div([
     num("pop", "Ants (ACO) / population (GA)", 50, 1, 5, 500),
     num("iters", "Iterations / generations", 100, 1, 5, 1000),
     html.H3("ACO", style={"color": COL["ACO"]}),
-    num("alpha", "alpha (pheromone weight)", 1.0, 0.1),
-    num("beta", "beta (heuristic weight)", 3.0, 0.1),
-    num("rho", "rho (evaporation rate)", 0.5, 0.05, 0.01, 0.99),
-    num("Q", "Q (deposit constant)", 100, 10),
+    num("alpha", "alpha (pheromone weight)", 1.0, "any", 0),
+    num("beta", "beta (heuristic weight)", 3.0, "any", 0),
+    num("rho", "rho (evaporation rate)", 0.5, "any", 0.01, 0.99),
+    num("Q", "Q (deposit constant)", 100, "any", 0),
     html.H3("GA", style={"color": COL["GA"]}),
-    num("cx", "Crossover rate", 0.9, 0.05, 0, 1),
-    num("mut", "Mutation rate", 0.2, 0.05, 0, 1),
+    num("cx", "Crossover rate", 0.9, "any", 0, 1),
+    num("mut", "Mutation rate", 0.2, "any", 0, 1),
     html.Button("Run comparison", id="run", n_clicks=0,
                 style={"width": "100%", "padding": "10px", "fontWeight": "bold"}),
 ], style={"width": "250px", "padding": "15px", "background": "#f4f4f4", "overflowY": "auto",
@@ -246,6 +247,9 @@ app.layout = html.Div([sidebar, main], style={"display": "flex", "fontFamily": "
 )
 def run(n_clicks, n, seed, runs, pop, iters, alpha, beta, rho, Q, cx, mut):
     n, seed, runs, pop, iters = int(n or 30), int(seed or 0), int(runs or 10), int(pop or 50), int(iters or 100)
+    d = lambda v, default: default if v is None else v
+    alpha, beta, rho, Q = d(alpha, 1.0), d(beta, 3.0), min(max(d(rho, 0.5), 0.01), 0.99), d(Q, 100)
+    cx, mut = min(max(d(cx, 0.9), 0), 1), min(max(d(mut, 0.2), 0), 1)
     cities = make_cities(n, seed)
     if not n_clicks:
         empty = go.Figure().update_layout(template="plotly_white")
